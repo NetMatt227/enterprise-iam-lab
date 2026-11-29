@@ -1,3 +1,4 @@
+
 # Active Directory Identity and Access Management Lab
 
 I built a Windows domain for Gulf Coast Technologies, a fictional company, to manage employee access from onboarding through offboarding. I used Active Directory and PowerShell to provision 100 employees across five departments, test access from a Windows workstation, and identify permissions that no longer matched an employee’s role.
