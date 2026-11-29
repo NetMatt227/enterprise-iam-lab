@@ -1,87 +1,141 @@
-# Enterprise Identity and Access Management Lab
+& {
+    $ErrorActionPreference = 'Stop'
+    $zip = Join-Path "$env:USERPROFILE\Downloads" 'Screenshots.zip'
+    if (!(Test-Path -LiteralPath $zip)) {
+        throw 'Move Screenshots.zip into Downloads, then paste this block again.'
+    }
 
-I built an Active Directory lab for Gulf Coast Technologies, a fictional company, to answer a practical question: **When an employee changes departments, do they gain the access they need and lose the access they no longer need?**
+    $work = Join-Path $env:TEMP ([guid]::NewGuid().ToString())
+    Expand-Archive -LiteralPath $zip -DestinationPath $work
 
-I tested file access from a Windows 11 workstation and used PowerShell to manage accounts across five departments. The completed access review covered **100 active employees** and returned **zero exceptions**.
+    $images = @{}
+    foreach ($file in Get-ChildItem $work -Recurse -File) {
+        if ($file.Extension -ieq '.png' -and $file.Name -match '^(\d{2})-') {
+            $number = [int]$Matches[1]
+            if ($images.ContainsKey($number)) {
+                throw "Two images start with number $number. Tell me which number appeared."
+            }
+            $images[$number] = $file
+        }
+    }
 
-## Employee transfer · Finance to Operations
+    $missing = @(1..24 | Where-Object { !$images.ContainsKey($_) })
+    if ($missing.Count) {
+        throw "The ZIP is missing these numbered PNGs: $($missing -join ', ')."
+    }
 
-I signed in as Maya Brooks and tested both department shares. After moving her from Finance to Operations, I started a fresh Windows session and repeated the tests.
+    $out = Join-Path "$env:USERPROFILE\Downloads" (
+        'IAM-Portfolio-' + (Get-Date -Format 'yyyyMMdd-HHmmss')
+    )
+    $gallery = Join-Path $out 'lab-gallery'
+    New-Item -ItemType Directory -Path $gallery -Force | Out-Null
 
-| Department share | Before transfer | After transfer |
+    $captions = @(
+        'DC01 virtual machine configuration'
+        'Windows Server installation'
+        'Static IP configuration on DC01'
+        'Domain controller verification'
+        'Department organizational units'
+        'Finance user account'
+        'Finance group membership'
+        'Department folder permissions'
+        'Maya opens Finance before her transfer'
+        'Operations denies Maya access before her transfer'
+        'Maya’s group membership after her transfer'
+        'Maya opens Operations after her transfer'
+        'Finance denies Maya access after her transfer'
+        'Windows blocks sign-in for the disabled account'
+        'Department groups removed during offboarding'
+        'Pilot accounts staged for onboarding'
+        'Pilot accounts enabled'
+        'Access review detects Jordan’s extra department group'
+        'Follow-up review verifies the correction'
+        'A repeat provisioning run skips existing usernames'
+        '97 additional accounts staged for onboarding'
+        '100 active employees verified across five departments'
+        'Automated offboarding verification'
+        'Automated department transfer'
+    )
+
+    $sections = @{
+        1  = 'Domain and permissions'
+        9  = 'Employee transfer and offboarding'
+        16 = 'Pilot onboarding and access review'
+        21 = 'Bulk onboarding and lifecycle automation'
+    }
+
+    $page = @('# IAM lab evidence gallery', '',
+        '[Back to the project overview](../README.md)', '')
+    foreach ($n in 1..24) {
+        $name = '{0:D2}.png' -f $n
+        Copy-Item -LiteralPath $images[$n].FullName -Destination (Join-Path $gallery $name)
+        if ($sections.ContainsKey($n)) {
+            $page += "## $($sections[$n])", ''
+        }
+        $caption = $captions[$n - 1]
+        $page += "### $n. $caption", '', "![$caption]($name)", ''
+    }
+    $page | Set-Content (Join-Path $gallery 'README.md') -Encoding UTF8
+
+    @'
+# Active Directory Identity and Access Management Lab
+
+I built a Windows domain for Gulf Coast Technologies, a fictional company, and used PowerShell to manage employee access from onboarding through offboarding. I tested the results from a domain-joined workstation and audited department memberships against the employee roster.
+
+**100 active employees · 5 departments · 0 exceptions in the completed roster review**
+
+[Explore the 24-screenshot evidence gallery](lab-gallery/README.md) · [Open the access review report](access-review-100.csv)
+
+## Provisioning 100 employee accounts
+
+I started with three pilot hires and confirmed that a second provisioning run skipped their existing usernames. I then staged and activated 97 more accounts. A directory query found 20 active employees in each department and confirmed that Maya Brooks’s offboarded account was still disabled.
+
+![PowerShell shows 20 active employees in each department and 100 total](lab-gallery/22.png)
+
+## Verifying a department transfer
+
+Maya Brooks moved from Finance to Operations. I signed in as Maya on WS01 and opened both shares before and after the transfer. A fresh sign-in after the move picked up her updated group memberships.
+
+| Share | Before transfer | After transfer |
 | --- | --- | --- |
-| Finance | Opened | Permission denied |
-| Operations | Permission denied | Opened |
+| Finance | Opened | Access denied |
+| Operations | Access denied | Opened |
 
-| Finance access removed | Operations access granted |
-| --- | --- |
-| ![Windows denies Maya access to the Finance share](evidence/finance-after.png) | ![Maya opens the Operations share in File Explorer](evidence/operations-after.png) |
+**Former department access was removed.** Windows denied Maya access to the Finance share after the transfer.
 
-<details>
-<summary>View the workstation tests before the transfer</summary>
+<img src="lab-gallery/13.png" width="580" alt="Windows denies Maya access to the Finance share">
 
-| Finance opened | Operations denied |
-| --- | --- |
-| ![Maya opens Finance before the transfer](evidence/finance-before.png) | ![Windows denies Maya access to Operations before the transfer](evidence/operations-before.png) |
+**New department access worked.** Maya opened the Operations share in the same session.
 
-</details>
+<img src="lab-gallery/12.png" width="580" alt="Maya opens the Operations share in File Explorer">
 
-## Access review · Finding and correcting excess access
+## Finding and correcting excess access
 
-I added Jordan Reed, a Finance employee, to the Operations group as a controlled test. The review compared his memberships against the employee roster and flagged the extra access.
+I deliberately added Jordan Reed to Operations while his roster entry still listed Finance. The review flagged his two department groups. I removed the extra Operations membership and queried Active Directory again. Jordan retained Finance, and the roster check passed.
 
-**Finding:** Jordan belonged to both `GG-Finance` and `GG-Operations`. The roster expected only `GG-Finance`.
+**Finding** — Jordan’s actual memberships differed from the roster.
 
-![PowerShell shows Jordan’s extra Operations membership and a failed roster check](evidence/review-finding.png)
+![Jordan has both Finance and Operations and the roster check returns False](lab-gallery/18.png)
 
-**Correction:** I removed `GG-Operations` and queried Active Directory again. Jordan retained `GG-Finance`, and the roster check passed.
+**Verified correction** — Finance was Jordan’s only remaining department group.
 
-![A fresh directory query shows Jordan’s corrected membership and a passing roster check](evidence/review-remediation.png)
-
-[View the 100-employee access review report](access-review-100.csv)
-
-## Account provisioning · From 3 pilot hires to 100 employees
-
-I tested provisioning with three hires, then reran it against the same roster. The script skipped all three existing usernames. I added another 97 hires and verified the final directory count: **20 active employees each** in Finance, HR, IT, Marketing, and Operations. Maya’s offboarded account remained disabled.
-
-![Directory query showing 100 active employees across five departments and Maya’s disabled account](evidence/100-employees.png)
+![Jordan retains Finance and the follow-up roster check returns True](lab-gallery/19.png)
 
 ## PowerShell workflows
 
-| Script | Purpose |
+| Script | What it does |
 | --- | --- |
-| [New-LabEmployee.ps1](New-LabEmployee.ps1) | Create disabled accounts from a CSV, assign department groups, and skip existing usernames. |
-| [Move-LabEmployee.ps1](Move-LabEmployee.ps1) | Update the employee’s department, title, organizational unit, and group membership during a transfer. |
-| [Disable-LabEmployee.ps1](Disable-LabEmployee.ps1) | Disable the account and remove department group memberships during offboarding. |
-| [Review-DepartmentAccess.ps1](Review-DepartmentAccess.ps1) | Check account status and department memberships against the roster and export the findings to CSV. |
-
-<details>
-<summary>View provisioning, transfer, and offboarding screenshots</summary>
-
-**Provisioning rerun** — Existing accounts were skipped.
-
-![Provisioning skips the three existing usernames](evidence/safe-rerun.png)
-
-**Automated transfer** — A separate test shows Jordan’s updated title, organizational unit, and Operations group.
-
-![Jordan’s directory attributes and membership after a transfer](evidence/automated-transfer.png)
-
-**Automated offboarding** — Jordan’s test account was disabled with zero department groups remaining.
-
-![PowerShell confirms the account was disabled and its department membership removed](evidence/automated-offboarding.png)
-
-**Workstation verification** — Windows blocked Maya’s sign-in after her account was disabled.
-
-![Windows sign-in screen reports that Maya’s account is disabled](evidence/blocked-sign-in.png)
-
-</details>
+| [New-LabEmployee.ps1](New-LabEmployee.ps1) | Stages disabled accounts from a CSV, assigns department groups, and skips existing usernames. |
+| [Move-LabEmployee.ps1](Move-LabEmployee.ps1) | Updates the employee’s department, title, organizational unit, and group membership. |
+| [Disable-LabEmployee.ps1](Disable-LabEmployee.ps1) | Disables the account and removes department group memberships. |
+| [Review-DepartmentAccess.ps1](Review-DepartmentAccess.ps1) | Checks rostered accounts and department memberships, then exports the results. |
 
 ## Lab environment
 
-| Component | Role |
-| --- | --- |
-| DC01 · Windows Server 2025 | Active Directory Domain Services, DNS, and department file shares |
-| WS01 · Windows 11 Enterprise | Domain-joined workstation for employee sign-in and file access tests |
-| VirtualBox internal network | Isolated lab network for the `gct.example.test` domain |
+DC01 hosted Active Directory Domain Services, DNS, and the file shares on Windows Server 2025. WS01 was a Windows 11 Enterprise workstation joined to `gct.example.test` over a VirtualBox internal network.
 
-I assigned file access through groups. For example, Maya’s Finance account belonged to `GG-Finance`. That group belonged to `DL-Finance-Read`, which held read permission on the Finance share and its underlying folder.
+I assigned file permissions through groups. For example, `GG-Finance` belonged to `DL-Finance-Read`, which held read permission on the Finance share and underlying folder.
+'@ | Set-Content (Join-Path $out 'README.md') -Encoding UTF8
+
+    Start-Process explorer.exe -ArgumentList "`"$out`""
+}
