@@ -1,139 +1,139 @@
 # Active Directory Identity and Access Management Lab
 
-I built a Windows domain for Gulf Coast Technologies, a fictional company, to manage employee access from the day someone joins through the day they leave. I used Active Directory and PowerShell to provision accounts, transfer employees between departments, remove access, and check permissions against an employee roster.
-
-I started with three pilot accounts and expanded the lab to 100 active employees across five departments. The completed review of those 100 accounts returned zero exceptions.
+I built a Windows domain for Gulf Coast Technologies, a fictional company, to manage employee access from onboarding through offboarding. I used Active Directory and PowerShell to provision 100 employees across five departments, test access from a Windows workstation, and identify permissions that no longer matched an employee’s role.
 
 ## Step 1 — Build the Windows domain
 
-I created a virtual machine named `DC01` in VirtualBox and installed Windows Server 2025. This server would manage the lab’s user accounts, groups, and shared folders.
+I created a virtual machine named DC01 in VirtualBox and installed Windows Server 2025. This server hosted the employee directory, DNS, and department file shares.
 
 **DC01 virtual machine configuration**
 
-![DC01 virtual machine configuration in VirtualBox](lab-gallery/01.png)
+![DC01 configuration in VirtualBox](Screenshots/01-dc01-vm-summary.png)
 
 **Windows Server installed on DC01**
 
-![Windows Server running on DC01](lab-gallery/02.png)
+![Windows Server running on DC01](Screenshots/02-windows-server-installed.png)
 
-I assigned DC01 a static IP address so the workstation could consistently reach it. I configured Active Directory Domain Services and DNS, then verified that DC01 was the domain controller for `gct.example.test`.
+I assigned DC01 a static IP address so the workstation could consistently reach it. I then verified that DC01 was the domain controller for `gct.example.test`.
 
 **Static IP configuration**
 
-![Static IP configuration on DC01](lab-gallery/03.png)
+![Static IP address configured on DC01](Screenshots/03-dc01-static-ip.png)
 
 **Domain controller verification**
 
-![Verification of DC01 as the domain controller](lab-gallery/04.png)
+![DC01 verified as the domain controller](Screenshots/04-domain-controller-verified.png)
 
-## Step 2 — Organize employees and assign department access
+## Step 2 — Set up department accounts and permissions
 
-I created five organizational units under `Employees` for Finance, HR, IT, Marketing, and Operations. This gave each department a place for its accounts in Active Directory.
+I created organizational units for Finance, HR, IT, Marketing, and Operations. These kept employee accounts organized by department. Security groups controlled which shared folders employees could open.
 
-![Active Directory showing the five department organizational units](lab-gallery/05.png)
+![Five department organizational units in Active Directory](Screenshots/05-department-ou-structure.png)
 
-I used Maya Brooks as my Finance test employee. I verified her account and checked that she belonged to the `GG-Finance` security group.
+I used Maya Brooks as my Finance test employee. I verified her account and checked her Finance security group membership.
 
 **Maya’s Finance account**
 
-![Maya Brooks’s Finance account in Active Directory](lab-gallery/06.png)
+![Maya Brooks’s Finance account](Screenshots/06-finance-user-verified.png)
 
-**Maya’s department group membership**
+**Finance group membership**
 
-![Maya’s Finance security group membership](lab-gallery/07.png)
+![Finance security group membership](Screenshots/07-finance-group-membership.png)
 
-I assigned folder permissions through groups. For example, `GG-Finance` belonged to `DL-Finance-Read`, and `DL-Finance-Read` had read access to the Finance share and its underlying folder. This let me change an employee’s access by updating their department group.
+I assigned read access through groups. Maya belonged to `GG-Finance`, which belonged to `DL-Finance-Read`. The resource group held read permission on the Finance share and its underlying folder.
 
-![Department folder permissions assigned through a security group](lab-gallery/08.png)
+![Department folder permissions](Screenshots/08-department-folder-permissions.png)
 
-## Step 3 — Test access as a Finance employee
+## Step 3 — Test access before an employee transfer
 
-I signed in as Maya on `WS01`, a domain-joined Windows 11 workstation. I opened both department shares in File Explorer to establish what she could access before a transfer.
+I signed in as Maya on WS01, a Windows 11 workstation joined to the domain. I tried both department shares to establish what she could access before her transfer.
 
-**Finance opened.** Maya could reach the share required for her current department.
+**Finance opened.** Maya could reach her department’s shared folder.
 
-![Maya opens the Finance share before her transfer](lab-gallery/09.png)
+![Maya opens the Finance share](Screenshots/09-maya-finance-access-before-transfer.png)
 
-**Operations denied access.** Maya could not open the other department’s share.
+**Operations denied access.** Windows blocked Maya from opening the other department’s share.
 
-![Windows denies Maya access to the Operations share before her transfer](lab-gallery/10.png)
+![Windows denies Maya access to Operations](Screenshots/10-maya-operations-denied-before-transfer.png)
 
-## Step 4 — Transfer Maya and verify both sides of the change
+## Step 4 — Transfer Maya and verify the change
 
-I transferred Maya from Finance to Operations and updated her department group membership. I checked the account in Active Directory, then started a fresh Windows sign-in session as Maya to test the change.
+I moved Maya from Finance to Operations and updated her group membership. I then started a fresh Windows session as Maya and repeated the same two tests.
 
-![Maya’s updated group membership after the transfer](lab-gallery/11.png)
+![Maya’s updated membership after the transfer](Screenshots/11-maya-membership-after-transfer.png)
 
-**New access granted.** Maya could open the Operations share.
+**New access granted.** Maya could now open the Operations share.
 
-![Maya opens the Operations share after her transfer](lab-gallery/12.png)
+![Maya opens Operations after her transfer](Screenshots/12-maya-operations-access-after-transfer.png)
 
-**Previous access removed.** Windows denied Maya access to the Finance share she had opened before the transfer.
+**Previous access removed.** Windows denied access to the Finance share she could open before the transfer.
 
-![Windows denies Maya access to the Finance share after her transfer](lab-gallery/13.png)
+![Finance access denied after Maya’s transfer](Screenshots/13-maya-finance-denied-after-transfer.png)
 
-## Step 5 — Offboard Maya and verify sign-in was blocked
+## Step 5 — Offboard Maya and verify access removal
 
-I disabled Maya’s account and removed her department group memberships. I checked both results: Windows blocked a fresh sign-in, and Active Directory showed that her department groups had been removed.
+I disabled Maya’s account and removed her department group memberships. I tested sign-in from the workstation and checked the account in Active Directory.
 
-**Workstation sign-in test**
+**Workstation result.** Windows reported that Maya’s account was disabled.
 
-![Windows reports that Maya’s account is disabled](lab-gallery/14.png)
+![Windows blocks Maya’s sign-in](Screenshots/14-disabled-account-sign-in-denied.png)
 
-**Directory membership check**
+**Directory result.** Maya’s account retained only the default Domain Users membership.
 
-![Maya’s account with department groups removed](lab-gallery/15.png)
+![Maya’s department group memberships removed](Screenshots/15-offboarding-groups-removed.png)
 
-## Step 6 — Pilot employee onboarding with three accounts
+## Step 6 — Automate onboarding with PowerShell
 
-I used a CSV roster and PowerShell to provision Jordan Reed, Avery Cole, and Riley Shaw. I created the accounts in a disabled state and assigned each employee to the group listed for their department.
+I started with a CSV roster of three hires. PowerShell created their accounts in a disabled state and assigned each employee to the security group for their department.
 
-![Three staged accounts showing department groups and disabled status](lab-gallery/16.png)
+![Three staged accounts with department groups assigned](Screenshots/16-bulk-onboarding-staged-accounts.png)
 
-I set temporary passwords, enabled the accounts, and verified that all three employees were required to change their password at the next sign-in.
+I set temporary passwords, enabled the accounts, and verified that all three employees were required to change their passwords at the next sign-in.
 
-![Three enabled pilot accounts with password change required](lab-gallery/17.png)
+![Pilot accounts enabled with a password change required](Screenshots/17-bulk-onboarding-enabled.png)
 
 ## Step 7 — Detect and correct excess access
 
-I tested the access review by deliberately adding Jordan Reed, a Finance employee, to `GG-Operations`. The review compared his actual groups with the roster. It found both `GG-Finance` and `GG-Operations` and returned `MatchesRoster = False`.
+I deliberately added Jordan Reed, a Finance employee, to the Operations group. My access review compared his actual memberships with the roster and flagged the extra group.
 
-![Access review flags Jordan’s extra Operations membership](lab-gallery/18.png)
+**Finding.** Jordan had both `GG-Finance` and `GG-Operations`. The roster expected only `GG-Finance`.
 
-I removed only `GG-Operations` and queried Active Directory again. Jordan retained `GG-Finance`, and the follow-up check returned `MatchesRoster = True`.
+![Access review detects Jordan’s extra Operations group](Screenshots/18-access-review-detected-extra-group.png)
 
-![Follow-up review confirms Jordan retained only his expected department group](lab-gallery/19.png)
+**Correction.** I removed `GG-Operations` and queried Active Directory again. Jordan kept his Finance membership, and the roster check passed.
 
-## Step 8 — Expand onboarding to 100 active employees
+![Follow-up review verifies the correction](Screenshots/19-access-review-remediation-verified.png)
 
-Before adding more users, I reran provisioning against the original three-account roster. The script recognized each existing username and skipped it. A separate query confirmed that all three accounts were still enabled.
+## Step 8 — Expand onboarding to 100 employees
 
-![Provisioning rerun skips existing usernames and confirms the accounts remain enabled](lab-gallery/20.png)
+Before adding more users, I reran provisioning against the original roster. The script skipped all three existing usernames. A separate directory query confirmed that the accounts remained enabled.
 
-I then staged 97 additional accounts. Before activation, I checked that each account was disabled, in the expected department organizational unit, and assigned to the expected department group.
+![Provisioning skips existing usernames on a repeat run](Screenshots/20-onboarding-rerun-skips-existing-users.png)
 
-![Readiness checks for the 97 additional employee accounts](lab-gallery/21.png)
+I staged 97 more hires and checked that each account was disabled, in the expected department organizational unit, and assigned to its expected department group.
 
-After activation, I counted enabled employees by department. Finance, HR, IT, Marketing, and Operations each had 20, for a total of **100 active employees**. I also confirmed that Maya’s offboarded account remained disabled.
+![Readiness checks for 97 staged accounts](Screenshots/21-bulk-onboarding-97-staged.png)
 
-![Directory query showing 20 active employees per department and Maya still disabled](lab-gallery/22.png)
+After activation, I counted **100 active employees**, with **20 in each department**. I also verified that Maya’s offboarded account remained disabled.
 
-## Step 9 — Verify the automated offboarding and transfer scripts
+![100 active employees across five departments](Screenshots/22-verified-100-active-employees.png)
 
-I tested `Disable-LabEmployee.ps1` on Jordan’s enabled lab account. The script disabled the account and removed `GG-Finance`. Its final check showed `Enabled = False` and zero department groups remaining.
+## Step 9 — Verify automated offboarding and transfers
 
-![Automated offboarding disables Jordan and removes his department membership](lab-gallery/23.png)
+I tested my offboarding script on Jordan’s enabled lab account. The script disabled the account and removed its Finance membership. The final check showed zero department groups remaining.
 
-For a separate transfer test, I restored Jordan’s Finance membership and re-enabled his account. I ran the 100-employee access review at that point and verified that it returned **zero exceptions**. I then used `Move-LabEmployee.ps1` to transfer Jordan to Operations. The output showed his new title, organizational unit, and `GG-Operations` membership.
+![Automated offboarding disables Jordan and removes department access](Screenshots/23-automated-offboarding-verified.png)
 
-![PowerShell shows the completed roster review followed by Jordan’s transfer to Operations](lab-gallery/24.png)
+For a separate transfer test, I restored Jordan’s Finance membership and re-enabled his account. At that point, the full roster review returned **100 employees reviewed and zero exceptions**. I then ran the transfer script and verified Jordan’s new Operations title, organizational unit, and group membership.
+
+![Roster review and automated transfer to Operations](Screenshots/24-automated-department-transfer.png)
 
 ## Project files
 
 | File | Purpose |
 | --- | --- |
-| [New-LabEmployee.ps1](New-LabEmployee.ps1) | Creates staged accounts from a CSV and skips existing usernames. |
-| [Move-LabEmployee.ps1](Move-LabEmployee.ps1) | Updates an employee’s department, title, organizational unit, and group membership. |
-| [Disable-LabEmployee.ps1](Disable-LabEmployee.ps1) | Disables an account and removes its department groups. |
-| [Review-DepartmentAccess.ps1](Review-DepartmentAccess.ps1) | Compares each rostered employee’s account status and department groups with the expected values. |
-| [access-review-100.csv](access-review-100.csv) | Records the results of the 100-employee access review. |
+| [New-LabEmployee.ps1](New-LabEmployee.ps1) | Stages accounts from a CSV and skips existing usernames. |
+| [Move-LabEmployee.ps1](Move-LabEmployee.ps1) | Updates department, title, organizational unit, and group membership. |
+| [Disable-LabEmployee.ps1](Disable-LabEmployee.ps1) | Disables an account and removes department groups. |
+| [Review-DepartmentAccess.ps1](Review-DepartmentAccess.ps1) | Compares account status and department memberships with the roster. |
+| [access-review-100.csv](access-review-100.csv) | Contains the results of the 100-employee access review. |
